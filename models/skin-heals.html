@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How skin heals</title>
+<style>
+:root{color-scheme:light;--bg-accent:#6b1230;--text-accent:#fbf6ec;--border-accent:#6b1230;--border:#d9c6a5;--border-strong:#b99c6d;--radius:8px;--surface-2:#fffaf0;--text-primary:#2e1118;--text-secondary:#5d3f42}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6ec;color:var(--text-primary);font:16px/1.5 Figtree,system-ui,sans-serif}
+#wrap{padding:0 16px 16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fffaf0;color:var(--text-primary);cursor:pointer}
+button:hover{border-color:#6b1230}
+:focus-visible{outline:3px solid #a83a55;outline-offset:2px}
+input[type=range]{accent-color:#6b1230;min-height:32px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><div id="wrap">
+<h2 class="sr-only">Interactive 3D model of a psoriasis patch healing in six steps: an active patch, alarms going quiet, skin cells slowing down, scales clearing as the barrier closes, redness fading, and a leftover mark fading to normal skin.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;padding:1rem 0 12px" id="steps">
+<button aria-pressed="true">1. Active patch</button>
+<button aria-pressed="false">2. Alarms quiet</button>
+<button aria-pressed="false">3. Cells slow</button>
+<button aria-pressed="false">4. Barrier closes</button>
+<button aria-pressed="false">5. Redness fades</button>
+<button aria-pressed="false">6. Mark fades</button>
+</div>
+<div id="stage" style="width:100%;height:360px"><canvas id="cv" tabindex="0" role="img" aria-label="Active patch" style="width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y"></canvas></div>
+<p id="cap" aria-live="polite" aria-atomic="true" style="font-size:15px;margin:10px 0;min-height:48px;color:var(--text-primary)"></p>
+<div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--text-secondary)">
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#E0A088"></span> Skin cells</span>
+<span><span style="display:inline-block;width:11px;height:11px;background:#378ADD"></span> Skin barrier</span>
+<span><span style="display:inline-block;width:11px;height:11px;background:#D1D1D1"></span> Scales</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#7F77DD"></span> Immune cells</span>
+<span><span style="display:inline-block;width:11px;height:11px;background:#EF9F27"></span> Alarm signals</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#A32D2D"></span> Blood vessels</span>
+<span>Drag or use arrow keys to turn</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('cv'),cap=document.getElementById('cap');
+var btns=[].slice.call(document.querySelectorAll('#steps button'));
+var still=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+var caps=['In the middle, skin cells rush up in days instead of about a month. They pile up as a thick, scaly patch.',
+'Healing starts deep down. With treatment and fewer triggers, immune cells send fewer alarm signals.',
+'With fewer alarms, new skin cells rise more slowly. They get time to grow properly, and the patch gets thinner.',
+'Old scales come away by themselves. Healthy cells lock together, so the skin holds water again.',
+'The widened blood vessels shrink back, so the redness and warmth fade.',
+'A brown or pale mark may stay for some months. It is a healing mark, not active psoriasis.'];
+var alts=['Thick red scaly patch with fast rising cells, a broken barrier, wide blood vessels and many alarm signals','Same patch with far fewer alarm signals and calmer immune cells','Thinner patch with skin cells rising slowly','Few scales and an almost complete blue barrier across the top','Nearly flat skin with narrow blood vessels and little redness','Flat skin with a complete barrier and a faint brown mark'];
+var ren;
+try{ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){stage.style.height='auto';stage.textContent='3D is not available on this device. The steps still explain the process.';}
+var T={I:[1,.3,.2,.12,.06,0],A:[1,.5,.4,.3,.2,.12],V:[1,.7,.25,.16,.12,.12],H:[1,.92,.6,.35,.12,0],F:[1,.95,.65,.12,0,0],B:[.1,.15,.45,.92,1,1],R:[1,.9,.75,.55,.12,0],M:[0,0,0,.1,.6,.4],W:[1,.9,.75,.55,.1,0]};
+var keys=Object.keys(T),c={},step=0;keys.forEach(function(k){c[k]=T[k][0];});
+var scene,cam,root,skin=[],bricks=[],flakes=[],cells=[],sig=[],ves=[],ry=-.35,rx=.3,t=0,BY=-.75;
+var s=53;function rnd(){s=(s*16807)%2147483647;return s/2147483647;}
+function C(h){return new THREE.Color(h);}
+var red=C(0xd94f4f),tan=C(0xe8b89c),brown=C(0x9a6248),on=C(0x7f77dd),off=C(0xb3b3b3);
+function mat(col,op){return new THREE.MeshLambertMaterial({color:col,transparent:op!==undefined,opacity:op===undefined?1:op,depthWrite:op===undefined});}
+function dotm(col){return new THREE.MeshLambertMaterial({color:col,transparent:true});}
+function add(geo,m,x,y,z){var o=new THREE.Mesh(geo,m);o.position.set(x,y,z);root.add(o);return o;}
+function clamp(v){return Math.max(0,Math.min(1,v));}
+function amt(v,r){return clamp((v-r)*8+(v>.98?1:0));}
+function bump(x){return Math.exp(-Math.pow(x/1.25,4));}
+function high(x){return .62+.85*c.H*bump(x);}
+function build(){
+scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.78));var d=new THREE.DirectionalLight(0xffffff,.5);d.position.set(-3,7,8);scene.add(d);
+root=new THREE.Group();scene.add(root);
+add(new THREE.BoxGeometry(5.8,1.5,1.7),mat(0xf0a8a0,.4),0,BY-.8,0);
+var i,j,k,o,x,z,g=new THREE.SphereGeometry(.17,12,9);
+for(i=0;i<17;i++)for(k=0;k<4;k++)for(j=0;j<5;j++){x=-2.72+i*.34;z=-.66+k*.44;skin.push({o:add(g,new THREE.MeshLambertMaterial({color:0xe8b89c}),x,0,z),x:x,z:z,f:(j+(i%2)*.5+(k%2)*.25)/5,w:bump(x)});}
+var bg=new THREE.BoxGeometry(.33,.07,.4);
+for(i=0;i<17;i++)for(k=0;k<4;k++){x=-2.72+i*.34;bricks.push({o:add(bg,dotm(0x378add),x,0,-.66+k*.44),x:x,w:bump(x),r:rnd()*.95});}
+for(i=0;i<30;i++){o=add(new THREE.BoxGeometry(.36,.05,.28),dotm(0xf4f1ea),0,0,0);o.rotation.set(rnd()*.7-.35,rnd()*6,rnd()*.7-.35);flakes.push({o:o,x:(rnd()-.5)*2.4,z:(rnd()-.5)*1.4,h:rnd()*.14,r:i/30});}
+for(i=0;i<7;i++){x=-2.4+i*.8;o=add(new THREE.TorusGeometry(.17,.05,10,28,Math.PI),new THREE.MeshLambertMaterial({color:0xa32d2d}),x,BY-.32,.6);var l=[-.17,.17].map(function(dx){var q=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.8,10),o.material);q.position.set(dx,-.4,0);o.add(q);return q;});ves.push({o:o,w:bump(x)});}
+for(i=0;i<8;i++)cells.push({o:add(new THREE.SphereGeometry(.13,16,12),mat(0x7f77dd),0,0,0),x:-1.6+i*.46,y:BY-.45-rnd()*.85,z:.15+rnd()*.55,p:rnd()*6,r:i/8});
+for(i=0;i<22;i++){var q=cells[i%8];sig.push({o:add(new THREE.OctahedronGeometry(.07),dotm(0xef9f27),0,0,0),x:q.x+(rnd()-.5)*.3,y:q.y,z:.9,f:rnd(),r:i/22});}
+}
+function show(o,v){o.visible=v>.03;o.material.opacity=v;}
+function draw(){
+skin.forEach(function(q){var f=q.f%1,e=Math.min(1,f*7,(1-f)*9);q.o.position.set(q.x,BY+.05+f*high(q.x),q.z);q.o.scale.set(e*(1+.1*f),e*(1-.6*f),e*(1+.1*f));q.o.material.color.copy(tan).lerp(brown,c.M*q.w).lerp(red,c.R*q.w);});
+bricks.forEach(function(q){var v=Math.max(1-q.w*1.02,amt(c.B,q.r));show(q.o,v*.85);q.o.position.y=BY+.1+high(q.x);});
+flakes.forEach(function(q){show(q.o,amt(c.F,q.r));q.o.position.set(q.x,BY+.18+q.h+high(q.x)+(1-amt(c.F,q.r))*.3,q.z);});
+ves.forEach(function(q){var v=1+.75*c.W*q.w;q.o.scale.set(v,1+.25*c.W*q.w,v);});
+cells.forEach(function(q){var a=amt(c.A,q.r);q.o.material.color.copy(off).lerp(on,a);q.o.position.set(q.x+Math.sin(t*1.7+q.p)*.05*a,q.y+Math.cos(t*1.9+q.p)*.05*a,q.z);});
+sig.forEach(function(q){var f=(q.f+t*.25)%1;show(q.o,amt(c.I,q.r)*Math.min(1,f*6,(1-f)*5));q.o.position.set(q.x+Math.sin(f*6+q.f*9)*.08,q.y+(BY+.5-q.y)*f,q.z);});
+root.rotation.set(rx,ry,0);ren.render(scene,cam);
+}
+function size(){var w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);cam.aspect=w/h;cam.position.set(0,.1,Math.max(7.2,11/cam.aspect));cam.lookAt(0,-.65,0);cam.updateProjectionMatrix();draw();}
+function go(n){step=n;btns.forEach(function(b,i){b.setAttribute('aria-pressed',i===n?'true':'false');b.style.background=i===n?'var(--bg-accent)':'';b.style.color=i===n?'var(--text-accent)':'';});cap.textContent=caps[n];cv.setAttribute('aria-label',alts[n]);
+if(ren&&still){keys.forEach(function(k){c[k]=T[k][n];});draw();}}
+btns.forEach(function(b,i){b.addEventListener('click',function(){go(i);});});
+if(ren){
+build();var down=false,px=0,py=0;
+cv.addEventListener('pointerdown',function(e){down=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',function(e){if(!down)return;ry+=(e.clientX-px)*.01;rx=Math.max(-.2,Math.min(1,rx+(e.clientY-py)*.006));px=e.clientX;py=e.clientY;if(still)draw();});
+['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(){down=false;});});
+cv.addEventListener('keydown',function(e){var k=e.key;if(k==='ArrowLeft')ry-=.15;else if(k==='ArrowRight')ry+=.15;else if(k==='ArrowUp')rx=Math.max(-.2,rx-.1);else if(k==='ArrowDown')rx=Math.min(1,rx+.1);else return;e.preventDefault();if(still)draw();});
+size();new ResizeObserver(size).observe(stage);
+if(!still){var last=performance.now();(function loop(now){requestAnimationFrame(loop);var dt=Math.min(.05,Math.max(0,((now||last)-last)/1000));last=now||last;t+=dt;keys.forEach(function(k){c[k]+=(T[k][step]-c[k])*(1-Math.exp(-dt*1.6));});skin.forEach(function(q){q.f=(q.f+dt*(.03+.3*q.w*Math.max(0,c.V-.12)))%1;});draw();})(last);}
+}
+go(0);
+})();
+</script>
+</div>
+<script>
+{const w=document.getElementById('wrap');
+if(!window.THREE){const p=document.createElement('p');p.textContent='The 3D view needs an internet connection. Connect, then open this model again.';w.prepend(p)}
+const send=()=>parent!==window&&parent.postMessage({h2h:Math.ceil(w.getBoundingClientRect().height)},'*');
+const ro=new ResizeObserver(send);ro.observe(w);send()}
+</script></body></html>
