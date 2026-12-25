@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moisturizer</title>
+<style>
+:root{color-scheme:light;--bg-accent:#6b1230;--text-accent:#fbf6ec;--border-accent:#6b1230;--border:#d9c6a5;--border-strong:#b99c6d;--radius:8px;--surface-2:#fffaf0;--text-primary:#2e1118;--text-secondary:#5d3f42}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6ec;color:var(--text-primary);font:16px/1.5 Figtree,system-ui,sans-serif}
+#wrap{padding:0 16px 16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fffaf0;color:var(--text-primary);cursor:pointer}
+button:hover{border-color:#6b1230}
+:focus-visible{outline:3px solid #a83a55;outline-offset:2px}
+input[type=range]{accent-color:#6b1230;min-height:32px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><div id="wrap">
+<h2 class="sr-only">A 3D model in four steps: dry skin has gaps that lose water and let allergens in, moisturizer is spread on top, it fills the gaps, and the sealed skin holds water and keeps allergens out.</h2>
+<div id="btns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:1rem 0 0">
+<button data-s="1" aria-pressed="true">1. Dry skin</button><button data-s="2" aria-pressed="false">2. Apply</button><button data-s="3" aria-pressed="false">3. Fill</button><button data-s="4" aria-pressed="false">4. Protect</button>
+</div>
+<p id="cap" aria-live="polite" aria-atomic="true" style="font-size:14px;margin:12px 0 0;min-height:48px">Dry skin has gaps between its cells. Water escapes and allergens get in.</p>
+<div style="width:100%;height:360px">
+<canvas id="moi" role="img" aria-label="Step 1: dry skin with gaps, losing water" style="width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y"></canvas>
+<p id="err" style="display:none;color:var(--text-secondary);font-size:14px">The 3D view could not load on this device.</p>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;font-size:13px;color:var(--text-secondary);margin-top:12px">
+<span><i class="sw" style="background:#d99a7c"></i>Surface skin cells</span>
+<span><i class="sw" style="background:#f3e3a6"></i>Moisturizer</span>
+<span><i class="sw" style="background:#3f9fe0"></i>Water</span>
+<span><i class="sw" style="background:#4f8f3a"></i>Allergens and irritants</span>
+<span><i class="sw" style="background:#e8948a"></i>Living skin below</span>
+</div>
+<style>.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:0.5px solid var(--border-strong)}#btns button[aria-pressed="true"]{background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent)}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const cv=document.getElementById('moi'),cap=document.getElementById('cap'),bs=[...document.querySelectorAll('#btns button')];
+let R;
+try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){cv.style.display='none';document.getElementById('err').style.display='block';return;}
+R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(32,1,0.1,100),G=new THREE.Group();S.add(G);
+S.add(new THREE.HemisphereLight(0xffffff,0xc9a59a,0.8));
+const L=new THREE.DirectionalLight(0xffffff,0.5);L.position.set(-3,6,7);S.add(L);
+const mat=(c,f)=>new THREE.MeshStandardMaterial({color:c,roughness:0.6,flatShading:!!f});
+const add=(geo,m,x,y,z)=>{const q=new THREE.Mesh(geo,m);q.position.set(x||0,y||0,z||0);G.add(q);return q;};
+let seed=31;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const FZ=0.85;
+const low=mat(0xdd6f62);add(new THREE.BoxGeometry(5.7,1.1,1.7),low,0,-0.78,0);
+const bm=mat(0xc98a70),bg=new THREE.BoxGeometry(0.62,0.24,1.7),bricks=[];
+for(let r=0;r<5;r++)for(let c=0;c<8;c++){
+ const x=(c-3.5)*0.7+(r%2?0.09:-0.09),y=r*0.32;
+ bricks.push({m:add(bg,bm,x,y,0),x,y,dx:(rnd()-0.5)*0.12,dy:(rnd()-0.5)*0.07+r*0.03,dz:(rnd()-0.5)*0.16,rz:(rnd()-0.5)*0.22});}
+const cream=mat(0xf3e3a6);
+const fg=new THREE.BoxGeometry(5.6,1,1.62);fg.translate(0,-0.5,0);
+const fill=add(fg,cream,0,1.5,0);
+const film=add(new THREE.BoxGeometry(5.7,0.13,1.74),cream,0,1.53,0);
+const blob=add(new THREE.SphereGeometry(0.4,32,20),cream,0,2.3,0.2);
+const wm=mat(0x3f9fe0),wg=new THREE.SphereGeometry(0.085,16,12),water=[];
+for(let i=0;i<20;i++)water.push({m:add(wg,wm),x:-2.45+(i%8)*0.7+(rnd()-0.5)*0.08,o:(i*7%20)/20,hx:-2.6+i*0.275,hy:-0.5-(i%3)*0.27});
+const am=mat(0x4f8f3a,true),ag=new THREE.IcosahedronGeometry(0.095,0),al=[];
+for(let i=0;i<13;i++){const m=add(ag,am);m.rotation.set(rnd()*6,rnd()*6,rnd()*6);al.push({m,inn:i<6,x:i<6?-2.1+i*0.7+0.35:-2.4+(i-6)*0.8,y:i<6?0.2+(i%3)*0.42:1.95+(i%2)*0.28,i});}
+const cl=v=>Math.max(0,Math.min(1,v)),ez=v=>v*v*(3-2*v);
+const a0=new THREE.Color(0xdd6f62),a1=new THREE.Color(0xeba79b),b0=new THREE.Color(0xc98a70),b1=new THREE.Color(0xe0a688);
+const size=(m,k)=>{m.visible=k>0.02;m.scale.setScalar(Math.max(k,0.02));};
+let P=1;
+function draw(){
+ const p0=cl(P),p1=cl(P-1),f=ez(cl(P-2)),k=ez(cl(P-3));
+ bricks.forEach(b=>{const d=1-f;b.m.position.set(b.x+b.dx*d,b.y+b.dy*d,b.dz*d);b.m.rotation.z=b.rz*d;b.m.scale.set(1+0.05*k,1+0.12*k,1);});
+ bm.color.copy(b0).lerp(b1,f);low.color.copy(a0).lerp(a1,k);
+ const dn=ez(cl(p1/0.45)),sp=ez(cl((p1-0.4)/0.6));
+ blob.visible=p1>0.01&&sp<0.98;blob.position.y=2.5-0.78*dn-0.12*sp;blob.scale.set(1+3*sp,1-0.85*sp,1+0.8*sp);
+ film.visible=sp>0.02;film.scale.set(Math.max(0.02,sp),1,Math.max(0.02,sp));film.position.y=1.62-0.12*f;
+ fill.visible=f>0.01;fill.scale.y=Math.max(0.01,1.68*f);
+ water.forEach(w=>{const u=(w.o+P*1.2)%1,y=-0.3+u*2.9;
+  w.m.position.set(w.x+(w.hx-w.x)*f,y+(w.hy-y)*f,FZ+0.05);
+  const blocked=y>1.4?sp*(1-f):0;size(w.m,(1-0.4*u*(1-f))*(1-blocked));});
+ al.forEach(a=>{const e=ez(cl(p0*1.4));
+  if(a.inn){a.m.position.set(a.x,2.2+(a.y-2.2)*e,FZ+0.1);size(a.m,1-f);}
+  else{a.m.position.set(a.x,a.y+0.25*Math.sin(p1*Math.PI)+(1.68-a.y+(a.i%2)*0.2)*k,FZ-0.2);size(a.m,1);}});
+ const w=cv.clientWidth,hh=cv.clientHeight;if(!w||!hh)return;
+ R.setSize(w,hh,false);C.aspect=w/hh;const d=Math.max(8.4,13.6/C.aspect);
+ C.position.set(0,0.6+d*0.17,d*0.985);C.lookAt(0,0.6,0);C.updateProjectionMatrix();R.render(S,C);
+}
+const text=['Dry skin has gaps between its cells. Water escapes and allergens get in.','A layer of moisturizer goes on top, ideally soon after a bath.','It fills the gaps between the cells, like cement between bricks.','Water stays in and fewer allergens get through, so the skin below is less irritated.'];
+const still=()=>document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let run=0;
+function go(n){
+ bs.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.s)===n)));
+ cap.textContent=text[n-1];cv.setAttribute('aria-label','Step '+n+': '+text[n-1]);
+ const id=++run;if(still()){P=n;draw();return;}
+ let t0=null;P=n-1;
+ const tick=t=>{if(id!==run)return;if(t0===null)t0=t;const u=Math.min(1,(t-t0)/2600);P=n-1+u;draw();if(u<1)requestAnimationFrame(tick);};
+ requestAnimationFrame(tick);
+}
+bs.forEach(b=>b.addEventListener('click',()=>go(Number(b.dataset.s))));
+let px=null;
+cv.addEventListener('pointerdown',e=>{px=e.clientX;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(px===null)return;G.rotation.y=Math.max(-0.7,Math.min(0.7,G.rotation.y+(e.clientX-px)*0.006));px=e.clientX;draw();});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>{px=null;}));
+new ResizeObserver(draw).observe(cv);
+draw();
+})();
+</script>
+</div>
+<script>
+{const w=document.getElementById('wrap');
+if(!window.THREE){const p=document.createElement('p');p.textContent='The 3D view needs an internet connection. Connect, then open this model again.';w.prepend(p)}
+const send=()=>parent!==window&&parent.postMessage({h2h:Math.ceil(w.getBoundingClientRect().height)},'*');
+const ro=new ResizeObserver(send);ro.observe(w);send()}
+</script></body></html>

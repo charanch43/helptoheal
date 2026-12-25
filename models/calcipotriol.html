@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Calcipotriol</title>
+<style>
+:root{color-scheme:light;--bg-accent:#6b1230;--text-accent:#fbf6ec;--border-accent:#6b1230;--border:#d9c6a5;--border-strong:#b99c6d;--radius:8px;--surface-2:#fffaf0;--text-primary:#2e1118;--text-secondary:#5d3f42}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6ec;color:var(--text-primary);font:16px/1.5 Figtree,system-ui,sans-serif}
+#wrap{padding:0 16px 16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fffaf0;color:var(--text-primary);cursor:pointer}
+button:hover{border-color:#6b1230}
+:focus-visible{outline:3px solid #a83a55;outline-offset:2px}
+input[type=range]{accent-color:#6b1230;min-height:32px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><div id="wrap">
+<h2 class="sr-only">Interactive 3D model of calcipotriol in four steps: skin cells growing too fast, cream entering, the vitamin D switch turning on inside cells, and the patch thinning.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:1rem 0 12px" id="steps">
+<button aria-pressed="true">1. Growing too fast</button>
+<button aria-pressed="false">2. Cream goes in</button>
+<button aria-pressed="false">3. Switch turns on</button>
+<button aria-pressed="false">4. Growth slows</button>
+</div>
+<div id="stage" style="width:100%;height:400px"><canvas id="cv" tabindex="0" role="img" aria-label="Thick skin with fast-rising cells and scales" style="width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y"></canvas></div>
+<p id="cap" aria-live="polite" aria-atomic="true" style="font-size:15px;margin:10px 0;min-height:48px;color:var(--text-primary)">Skin cells rise to the surface too quickly and pile up as a thick, scaly patch.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--text-secondary)">
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#E58A84"></span> Fast-growing skin cell</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#DCA27E"></span> Calmer skin cell</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#378ADD"></span> Calcipotriol</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#5E5E5E"></span> Switch off</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#1D9E75"></span> Switch on</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#EF9F27"></span> Alarm signal</span>
+<span>Drag or use arrow keys to turn</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('cv'),cap=document.getElementById('cap');
+var btns=[].slice.call(document.querySelectorAll('#steps button'));
+var still=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+var caps=['Skin cells rise to the surface too quickly and pile up as a thick, scaly patch.',
+'Calcipotriol, a man-made form of vitamin D, moves from the cream into the skin cells.',
+'It attaches to the vitamin D switch inside each cell. This tells the cell to slow down and mature properly.',
+'Over weeks, fewer cells pile up. The patch thins, scales drop and alarm signals ease.'];
+var alts=['Thick skin with fast-rising cells and scales','Blue calcipotriol particles moving from a cream layer into thick skin','Skin cells with their inner switches turned green, and the patch starting to thin','Thin, calmer skin with slow-rising cells and few scales'];
+var ren;
+try{ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){stage.style.height='auto';stage.textContent='3D is not available on this device. The steps still explain the process.';}
+var step=0,T={D:[0,1,1,.35],S:[0,0,1,1],K:[1,1,.75,.05]},c={D:0,S:0,K:1};
+var scene,cam,root,cells=[],drugs=[],flakes=[],sigs=[],cream,ry=-.4,rx=.16,t=0,ph=0,C={};
+var s=11;function rnd(){s=(s*16807)%2147483647;return s/2147483647;}
+function mat(col,op){return new THREE.MeshLambertMaterial({color:col,transparent:op!==undefined,opacity:op===undefined?1:op,depthWrite:op===undefined});}
+function add(geo,m,x,y,z){var o=new THREE.Mesh(geo,m);o.position.set(x,y,z);root.add(o);return o;}
+function build(){
+scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.78));var d=new THREE.DirectionalLight(0xffffff,.5);d.position.set(4,7,8);scene.add(d);
+root=new THREE.Group();scene.add(root);
+add(new THREE.BoxGeometry(5.6,1,2.6),mat(0xf0a8a0,.5),0,-1.75,0);
+add(new THREE.BoxGeometry(5.6,.07,2.6),mat(0xb86f6a),0,-1.22,0);
+var cg=new THREE.SphereGeometry(.31,16,12),ng=new THREE.SphereGeometry(.11,12,10);
+for(var x=0;x<9;x++)for(var z=0;z<3;z++)for(var r=0;r<6;r++){
+var o=add(cg,mat(0xe58a84,.5),0,0,0),n=add(ng,mat(0x5e5e5e),0,0,0);
+cells.push({o:o,n:n,x:(x-4)*.61+(r%2?.12:-.12),z:(z-1)*.8,f:(r+rnd()*.35)/6,d:rnd()});}
+cream=add(new THREE.BoxGeometry(5.4,.16,2.4),mat(0xf7f7f2,.8),0,0,0);
+for(var i=0;i<44;i++){drugs.push({o:add(new THREE.SphereGeometry(.065,10,8),new THREE.MeshBasicMaterial({color:0x378add,transparent:true}),0,0,0),x:(rnd()-.5)*5,z:(rnd()-.5)*2.5,f:rnd()});}
+for(i=0;i<30;i++){var k=add(new THREE.BoxGeometry(.42,.04,.3),mat(0xf4f1ea),0,0,0);k.rotation.set(rnd()*.6-.3,rnd()*6,rnd()*.6-.3);flakes.push({o:k,x:(rnd()-.5)*5,z:(rnd()-.5)*2.2,y:rnd()*.2});}
+for(i=0;i<16;i++){sigs.push({o:add(new THREE.SphereGeometry(.06,8,6),new THREE.MeshBasicMaterial({color:0xef9f27,transparent:true}),0,0,0),x:(rnd()-.5)*5,z:(rnd()-.5)*2.3,f:rnd()});}
+C={red:new THREE.Color(0xe58a84),tan:new THREE.Color(0xdca27e),off:new THREE.Color(0x5e5e5e),on:new THREE.Color(0x1d9e75)};
+}
+function draw(){
+var H=1.05+1.75*c.K,b=-1.12,top=b+H;
+cells.forEach(function(q){var f=(q.f+ph)%1,edge=Math.min(1,f*9,(1-f)*9),flat=1-.62*f*(1-c.K*.45);
+var sy=flat*(.45+.55*c.K),e=Math.max(.02,edge);
+q.o.position.set(q.x,b+.12+f*(H-.15),q.z);q.o.scale.set(e*(1+.15*f),e*sy,e);
+q.o.material.color.copy(C.tan).lerp(C.red,c.K);
+var on=Math.max(0,Math.min(1,c.S*1.8-q.d*.8));
+q.n.position.copy(q.o.position);q.n.scale.set(e,e*Math.max(.5,sy),e);q.n.material.color.copy(C.off).lerp(C.on,on);});
+cream.visible=c.D>.03;cream.material.opacity=.8*c.D;cream.position.y=top+.16+.12*c.K;
+drugs.forEach(function(q){var f=(q.f+t*.16)%1;q.o.visible=c.D>.03;q.o.material.opacity=c.D*Math.min(1,(1-f)*5);q.o.position.set(q.x+Math.sin(t+q.f*9)*.05,top+.2-f*(H+.1),q.z);});
+flakes.forEach(function(q){var v=Math.max(0,(c.K-.1)/.9);q.o.visible=v>.02;q.o.scale.setScalar(Math.max(.01,v));q.o.position.set(q.x,top+q.y*c.K,q.z);});
+sigs.forEach(function(q){var f=(q.f+t*.28)%1,v=Math.max(0,(c.K-.08)/.92);q.o.visible=v>.02;q.o.material.opacity=v*(1-f*.7);q.o.position.set(q.x,-2.1+f*1.5,q.z);});
+root.rotation.set(rx,ry,0);ren.render(scene,cam);
+}
+function size(){var w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);cam.aspect=w/h;cam.position.set(0,.7,Math.max(8,11/cam.aspect));cam.lookAt(0,-.1,0);cam.updateProjectionMatrix();draw();}
+function go(n){step=n;btns.forEach(function(b,i){b.setAttribute('aria-pressed',i===n?'true':'false');b.style.background=i===n?'var(--bg-accent)':'';b.style.color=i===n?'var(--text-accent)':'';});cap.textContent=caps[n];cv.setAttribute('aria-label',alts[n]);
+if(ren&&still){['D','S','K'].forEach(function(k){c[k]=T[k][n];});draw();}}
+btns.forEach(function(b,i){b.addEventListener('click',function(){go(i);});});
+if(ren){
+build();var down=false,px=0,py=0;
+cv.addEventListener('pointerdown',function(e){down=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',function(e){if(!down)return;ry+=(e.clientX-px)*.01;rx=Math.max(-.3,Math.min(.9,rx+(e.clientY-py)*.006));px=e.clientX;py=e.clientY;if(still)draw();});
+['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(){down=false;});});
+cv.addEventListener('keydown',function(e){var k=e.key;if(k==='ArrowLeft')ry-=.15;else if(k==='ArrowRight')ry+=.15;else if(k==='ArrowUp')rx=Math.max(-.3,rx-.1);else if(k==='ArrowDown')rx=Math.min(.9,rx+.1);else return;e.preventDefault();if(still)draw();});
+size();new ResizeObserver(size).observe(stage);
+if(!still){var last=performance.now();(function loop(now){requestAnimationFrame(loop);var dt=Math.min(.05,Math.max(0,((now||last)-last)/1000));last=now||last;t+=dt;ph+=dt*(.02+.13*c.K);['D','S','K'].forEach(function(k){c[k]+=(T[k][step]-c[k])*(1-Math.exp(-dt*1.6));});draw();})(last);}
+}
+go(0);
+})();
+</script>
+</div>
+<script>
+{const w=document.getElementById('wrap');
+if(!window.THREE){const p=document.createElement('p');p.textContent='The 3D view needs an internet connection. Connect, then open this model again.';w.prepend(p)}
+const send=()=>parent!==window&&parent.postMessage({h2h:Math.ceil(w.getBoundingClientRect().height)},'*');
+const ro=new ResizeObserver(send);ro.observe(w);send()}
+</script></body></html>

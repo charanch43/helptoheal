@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How redness fades</title>
+<style>
+:root{color-scheme:light;--bg-accent:#6b1230;--text-accent:#fbf6ec;--border-accent:#6b1230;--border:#d9c6a5;--border-strong:#b99c6d;--radius:8px;--surface-2:#fffaf0;--text-primary:#2e1118;--text-secondary:#5d3f42}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6ec;color:var(--text-primary);font:16px/1.5 Figtree,system-ui,sans-serif}
+#wrap{padding:0 16px 16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fffaf0;color:var(--text-primary);cursor:pointer}
+button:hover{border-color:#6b1230}
+:focus-visible{outline:3px solid #a83a55;outline-offset:2px}
+input[type=range]{accent-color:#6b1230;min-height:32px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><div id="wrap">
+<h2 class="sr-only">Interactive 3D model of redness fading in four steps: wide blood vessels under a red scaly patch, immune cells calming with treatment, vessels narrowing as the patch turns pink, and a flat brown mark that fades over months.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:1rem 0 12px" id="steps">
+<button aria-pressed="true">1. Red flare</button>
+<button aria-pressed="false">2. Alarm calms</button>
+<button aria-pressed="false">3. Vessels narrow</button>
+<button aria-pressed="false">4. Flat mark</button>
+</div>
+<div id="stage" style="width:100%;height:400px"><canvas id="cv" tabindex="0" role="img" aria-label="Raised red scaly patch with wide blood vessels and many immune cells below" style="width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y"></canvas></div>
+<p id="cap" aria-live="polite" aria-atomic="true" style="font-size:15px;margin:10px 0;min-height:48px;color:var(--text-primary)">Alarm signals widen the tiny blood vessels. More blood near the surface makes the patch red and warm.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--text-secondary)">
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#D94F4F"></span> Blood vessels and redness</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#7F77DD"></span> Immune cells</span>
+<span><span style="display:inline-block;width:11px;height:11px;background:#EF9F27"></span> Alarm signals</span>
+<span><span style="display:inline-block;width:11px;height:11px;background:#F4F1EA;border:0.5px solid var(--border-strong)"></span> Scales</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#A06A45"></span> Leftover brown mark</span>
+<span>Drag or use arrow keys to turn</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('cv'),cap=document.getElementById('cap');
+var btns=[].slice.call(document.querySelectorAll('#steps button'));
+var still=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+var caps=['Alarm signals widen the tiny blood vessels. More blood near the surface makes the patch red and warm.',
+'Treatment calms the immune cells, so fewer signals are sent. Scales often drop first, while the patch still looks red.',
+'With fewer signals, the vessels narrow again. Red turns to pink and the patch gets thinner.',
+'The skin is flat and smooth. A brown or pale mark can stay for months, but it is no longer active psoriasis.'];
+var alts=['Raised red scaly patch with wide blood vessels and many immune cells below','Fewer immune cells and scales, with the patch still red','Narrower blood vessels under a thinner pink patch','Flat skin with a brown mark, narrow vessels and few immune cells'];
+var ren;
+try{ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){stage.style.height='auto';stage.textContent='3D is not available on this device. The steps still explain the process.';}
+var keys=['I','F','W','H','R','B'],step=0,T={I:[1,.4,.2,.1],F:[1,.3,.03,0],W:[1,.85,.35,.05],H:[1,.75,.32,.03],R:[1,.9,.42,0],B:[0,0,.25,1]},c={I:1,F:1,W:1,H:1,R:1,B:0};
+var scene,cam,root,patch,flakes=[],loops=[],blood=[],cells=[],sig=[],arc,lastW=-1,C,ry=-.35,rx=.2,t=0,yb=-2.2,yt=-.62,hw=.19;
+var s=97;function rnd(){s=(s*16807)%2147483647;return s/2147483647;}
+function mat(col,op){return new THREE.MeshLambertMaterial({color:col,transparent:op!==undefined,opacity:op===undefined?1:op,depthWrite:op===undefined});}
+function add(geo,m,x,y,z){var o=new THREE.Mesh(geo,m);o.position.set(x,y,z);root.add(o);return o;}
+function build(){
+scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.78));var d=new THREE.DirectionalLight(0xffffff,.5);d.position.set(4,7,8);scene.add(d);
+root=new THREE.Group();scene.add(root);
+add(new THREE.BoxGeometry(5.6,1.9,2.8),mat(0xf0a8a0,.25),0,-1.45,0);
+add(new THREE.BoxGeometry(5.6,.4,2.8),mat(0xdca27e,.6),0,-.3,0);
+patch=add(new THREE.SphereGeometry(1,40,24),mat(0xd94f4f),0,-.12,0);
+for(var i=0;i<34;i++){var r=Math.sqrt(rnd())*.86,q=rnd()*6.28,o=add(new THREE.BoxGeometry(.38,.045,.28),mat(0xf4f1ea),0,0,0);o.rotation.set(rnd()*.5-.25,rnd()*6,rnd()*.5-.25);flakes.push({o:o,x:Math.cos(q)*r,z:Math.sin(q)*r,r:i/34});}
+var vm=mat(0xd94f4f,.62),cy=new THREE.CylinderGeometry(1,1,yt-yb,16,1,true);
+[[-2.1,.95],[-1.25,.95],[-.4,.95],[.45,.95],[1.3,.95],[2.15,.95],[-1.7,-.5],[0,-.5],[1.7,-.5]].forEach(function(p){
+var a=add(cy,vm,p[0]-hw,(yt+yb)/2,p[1]),b=add(cy,vm,p[0]+hw,(yt+yb)/2,p[1]),u=add(new THREE.BufferGeometry(),vm,p[0],yt,p[1]);
+loops.push({a:a,b:b,u:u});
+for(var k=0;k<7;k++)blood.push({o:add(new THREE.SphereGeometry(.055,10,8),mat(0xa32d2d),0,0,0),x:p[0],z:p[1],f:k/7});});
+for(i=0;i<24;i++){var w={o:add(new THREE.SphereGeometry(.13,16,12),mat(0x7f77dd,1),0,0,0),x:(rnd()-.5)*4.8,y:-.85-rnd()*1.25,z:(rnd()-.5)*2.2,p:rnd()*6,r:((i*7)%24)/24,f:rnd()};w.g=add(new THREE.BoxGeometry(.085,.085,.085),mat(0xef9f27,1),0,0,0);cells.push(w);}
+C={red:new THREE.Color(0xd94f4f),tan:new THREE.Color(0xdca27e),brown:new THREE.Color(0xa06a45)};
+}
+function draw(){
+var h=.04+.56*c.H;patch.scale.set(1.85,h,1.18);patch.material.color.copy(C.tan).lerp(C.brown,c.B).lerp(C.red,c.R);
+flakes.forEach(function(q){var v=Math.max(0,Math.min(1,(c.F-q.r)*8+(c.F>.95?1:0)));q.o.visible=v>.03;q.o.scale.setScalar(Math.max(.01,v));q.o.position.set(q.x*1.85,-.1+h*Math.sqrt(1-q.x*q.x-q.z*q.z),q.z*1.18);});
+var w=.055+.095*c.W;
+if(Math.abs(w-lastW)>.0008){lastW=w;if(arc)arc.dispose();arc=new THREE.TorusGeometry(hw,w,10,18,Math.PI);loops.forEach(function(l){l.a.scale.set(w,1,w);l.b.scale.set(w,1,w);l.u.geometry=arc;});}
+var L=yt-yb,A=Math.PI*hw,tot=2*L+A;
+blood.forEach(function(q){var e=((q.f+t*(.09+.1*c.W))%1)*tot,x,y;if(e<L){x=-hw;y=yb+e;}else if(e<L+A){var g=Math.PI-(e-L)/hw;x=Math.cos(g)*hw;y=yt+Math.sin(g)*hw;}else{x=hw;y=yt-(e-L-A);}q.o.position.set(q.x+x,y,q.z);q.o.scale.setScalar(.65+.55*c.W);});
+cells.forEach(function(q){var v=Math.max(0,Math.min(1,(c.I-q.r)*8+(c.I>.95?1:0)));q.o.visible=v>.03;q.o.material.opacity=v;q.o.scale.setScalar(Math.max(.01,.5+.5*v));q.o.position.set(q.x+Math.sin(t*1.7+q.p)*.05,q.y+Math.cos(t*1.9+q.p)*.05,q.z);
+var f=(q.f+t*.35)%1;q.g.visible=v>.03;q.g.material.opacity=v*(1-f*.8);q.g.position.set(q.x*(1-f*.2),q.y+(-.2-q.y)*f,q.z);q.g.rotation.set(t,t*.7,0);});
+root.rotation.set(rx,ry,0);ren.render(scene,cam);
+}
+function size(){var w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);cam.aspect=w/h;cam.position.set(0,.5,Math.max(7.6,11/cam.aspect));cam.lookAt(0,-.8,0);cam.updateProjectionMatrix();draw();}
+function go(n){step=n;btns.forEach(function(b,i){b.setAttribute('aria-pressed',i===n?'true':'false');b.style.background=i===n?'var(--bg-accent)':'';b.style.color=i===n?'var(--text-accent)':'';});cap.textContent=caps[n];cv.setAttribute('aria-label',alts[n]);
+if(ren&&still){keys.forEach(function(k){c[k]=T[k][n];});draw();}}
+btns.forEach(function(b,i){b.addEventListener('click',function(){go(i);});});
+if(ren){
+build();var down=false,px=0,py=0;
+cv.addEventListener('pointerdown',function(e){down=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',function(e){if(!down)return;ry+=(e.clientX-px)*.01;rx=Math.max(-.3,Math.min(.9,rx+(e.clientY-py)*.006));px=e.clientX;py=e.clientY;if(still)draw();});
+['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(){down=false;});});
+cv.addEventListener('keydown',function(e){var k=e.key;if(k==='ArrowLeft')ry-=.15;else if(k==='ArrowRight')ry+=.15;else if(k==='ArrowUp')rx=Math.max(-.3,rx-.1);else if(k==='ArrowDown')rx=Math.min(.9,rx+.1);else return;e.preventDefault();if(still)draw();});
+size();new ResizeObserver(size).observe(stage);
+if(!still){var last=performance.now();(function loop(now){requestAnimationFrame(loop);var dt=Math.min(.05,Math.max(0,((now||last)-last)/1000));last=now||last;t+=dt;keys.forEach(function(k){c[k]+=(T[k][step]-c[k])*(1-Math.exp(-dt*1.3));});draw();})(last);}
+}
+go(0);
+})();
+</script>
+</div>
+<script>
+{const w=document.getElementById('wrap');
+if(!window.THREE){const p=document.createElement('p');p.textContent='The 3D view needs an internet connection. Connect, then open this model again.';w.prepend(p)}
+const send=()=>parent!==window&&parent.postMessage({h2h:Math.ceil(w.getBoundingClientRect().height)},'*');
+const ro=new ResizeObserver(send);ro.observe(w);send()}
+</script></body></html>

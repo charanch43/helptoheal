@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The psoriasis alarm loop</title>
+<style>
+:root{color-scheme:light;--bg-accent:#6b1230;--text-accent:#fbf6ec;--border-accent:#6b1230;--border:#d9c6a5;--border-strong:#b99c6d;--radius:8px;--surface-2:#fffaf0;--text-primary:#2e1118;--text-secondary:#5d3f42}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6ec;color:var(--text-primary);font:16px/1.5 Figtree,system-ui,sans-serif}
+#wrap{padding:0 16px 16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fffaf0;color:var(--text-primary);cursor:pointer}
+button:hover{border-color:#6b1230}
+:focus-visible{outline:3px solid #a83a55;outline-offset:2px}
+input[type=range]{accent-color:#6b1230;min-height:32px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><div id="wrap">
+<h2 class="sr-only">A 3D model of the psoriasis alarm loop in six steps: a trigger disturbs the skin, skin cells send danger signals to a guard cell, it messages T cells, they signal the skin, the loop repeats, and treatment blocks it.</h2>
+<div id="btns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:1rem 0 0">
+<button data-s="1" aria-pressed="true">1. Trigger</button><button data-s="2" aria-pressed="false">2. Skin rings bell</button><button data-s="3" aria-pressed="false">3. Guard calls</button><button data-s="4" aria-pressed="false">4. T cells answer</button><button data-s="5" aria-pressed="false">5. Loop repeats</button><button data-s="6" aria-pressed="false">6. Break the loop</button>
+</div>
+<p id="cap" aria-live="polite" aria-atomic="true" style="font-size:14px;margin:12px 0 0;min-height:48px">A trigger, such as a scratch or dry air, disturbs the skin cells.</p>
+<div style="width:100%;height:370px">
+<canvas id="loop" role="img" aria-label="Step 1: a trigger disturbs the skin" style="width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y"></canvas>
+<p id="err" style="display:none;color:var(--text-secondary);font-size:14px">The 3D view could not load on this device.</p>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;font-size:13px;color:var(--text-secondary);margin-top:12px">
+<span><i class="sw" style="background:#4f8f3a"></i>Trigger</span>
+<span><i class="sw" style="background:#f0a020"></i>Danger signals from skin</span>
+<span><i class="sw" style="background:#17a589"></i>Guard (dendritic) cell</span>
+<span><i class="sw" style="background:#2f86d6"></i>TNF and IL-23 messages</span>
+<span><i class="sw" style="background:#6d5bd0"></i>T cells</span>
+<span><i class="sw" style="background:#d4306a"></i>IL-17 message</span>
+<span><i class="sw" style="background:#4a5560;border-radius:2px"></i>Treatment block</span>
+</div>
+<style>.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}#btns button[aria-pressed="true"]{background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent)}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const cv=document.getElementById('loop'),cap=document.getElementById('cap'),bs=[...document.querySelectorAll('#btns button')];
+let R;
+try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){cv.style.display='none';document.getElementById('err').style.display='block';return;}
+R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(32,1,0.1,100),G=new THREE.Group();S.add(G);
+S.add(new THREE.HemisphereLight(0xffffff,0xc9a59a,0.8));
+const L=new THREE.DirectionalLight(0xffffff,0.5);L.position.set(-3,6,7);S.add(L);
+const mat=(c,f)=>new THREE.MeshStandardMaterial({color:c,roughness:0.6,flatShading:!!f});
+const add=(geo,m,x,y,z,p)=>{const q=new THREE.Mesh(geo,m);q.position.set(x||0,y||0,z||0);(p||G).add(q);return q;};
+const V=(x,y,z)=>new THREE.Vector3(x,y,z),FZ=0.9;
+let seed=43;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+add(new THREE.BoxGeometry(5.6,0.3,1.8),mat(0xf0cd72),0,-2.05,0);
+add(new THREE.BoxGeometry(5.6,1.9,1.8),mat(0xf0bdb2),0,-0.95,0);
+const sm=mat(0xdda685),sk=add(new THREE.BoxGeometry(5.6,1,1.8),sm,0,0.2,0);
+const kq=mat(0xe7bb9d),ka=mat(0xe7bb9d),ks=[];
+for(let r=0;r<2;r++)for(let i=0;i<13;i++){const act=i>=3&&i<=9;ks.push({m:add(new THREE.BoxGeometry(0.36,1,0.06),act?ka:kq,-2.52+i*0.42,0,FZ+0.02),r});}
+const tr=[-0.5,0,0.5].map((x,i)=>add(new THREE.IcosahedronGeometry(0.15,0),mat(0x4f8f3a,true),x,2,0.4+(i%2)*0.2));
+const gm=mat(0x17a589),guard=new THREE.Group();guard.position.set(-1.65,-0.95,FZ+0.05);G.add(guard);
+add(new THREE.SphereGeometry(0.25,24,18),gm,0,0,0,guard);
+for(let k=0;k<8;k++){const a=k/8*Math.PI*2,c=add(new THREE.ConeGeometry(0.075,0.34,10),gm,Math.cos(a)*0.34,Math.sin(a)*0.34,0,guard);c.rotation.z=a-Math.PI/2;}
+const tm=mat(0x6d5bd0),tp=[[0,0],[0.3,0.16],[-0.06,-0.32],[0.27,-0.18],[0.56,-0.04],[0.02,0.31],[0.54,0.3],[0.24,-0.49],[0.55,-0.36]];
+const ts=tp.map((p,i)=>({m:add(new THREE.SphereGeometry(0.15,20,14),tm,1.4+p[0],-0.95+p[1],FZ+0.03),i}));
+const Z=FZ+0.12,paths=[
+ [new THREE.QuadraticBezierCurve3(V(-0.55,0.08,Z),V(-1.35,0,Z),V(-1.65,-0.52,Z)),0xf0a020],
+ [new THREE.QuadraticBezierCurve3(V(-1.18,-1.05,Z),V(0,-1.6,Z),V(1.12,-1.05,Z)),0x2f86d6],
+ [new THREE.QuadraticBezierCurve3(V(1.6,-0.48,Z),V(1.35,0,Z),V(0.55,0.08,Z)),0xd4306a]];
+const dots=paths.map(p=>{const m=mat(p[1]);return Array.from({length:8},()=>add(new THREE.SphereGeometry(0.07,14,10),m));});
+const wm=mat(0x4a5560),walls=[add(new THREE.BoxGeometry(0.1,0.62,0.34),wm,0,-1.32,Z),add(new THREE.BoxGeometry(0.1,0.55,0.34),wm,1.25,-0.12,Z)];
+walls[1].rotation.z=-0.75;
+const fm=mat(0xf4f0e8,true),fl=[];
+for(let i=0;i<60;i++){const r=0.08+rnd()*0.1,m=add(new THREE.CylinderGeometry(r,r*1.1,0.035,5+Math.floor(rnd()*3)),fm,(rnd()-0.5)*4,0,(rnd()-0.5)*1.5);m.rotation.set((rnd()-0.5)*0.5,rnd()*6,(rnd()-0.5)*0.5);fl.push(m);}
+const cl=v=>Math.max(0,Math.min(1,v)),ez=v=>v*v*(3-2*v);
+const s0=new THREE.Color(0xdda685),s1=new THREE.Color(0xd9584b),k0=new THREE.Color(0xe7bb9d),k1=new THREE.Color(0xf0a020),k2=new THREE.Color(0xe98a7c);
+const size=(m,k)=>{m.visible=k>0.02;m.scale.setScalar(Math.max(k,0.02));};
+let P=1;
+function draw(){
+ const p=[0,1,2,3,4,5].map(i=>cl(P-i)),red=ez(p[4])*(1-0.85*ez(cl((p[5]-0.3)/0.7))),br=ez(cl(p[5]/0.35));
+ const h=0.5+0.38*red,top=h-0.02;sk.scale.y=h;sk.position.y=h/2-0.02;sm.color.copy(s0).lerp(s1,red);kq.color.copy(k0).lerp(k2,red);
+ ka.color.copy(k0).lerp(k1,ez(cl((p[0]-0.6)/0.4))*(1-0.85*br*ez(p[5])));
+ ks.forEach(k=>{k.m.scale.y=h*0.4;k.m.position.y=-0.02+h*(0.27+k.r*0.46);});
+ tr.forEach((m,i)=>{const q=cl(p[0]*1.7-i*0.15);m.position.y=2+(top+0.1-2)*q*q;size(m,1-ez(cl(p[4]*2)));});
+ guard.scale.setScalar(0.85+0.3*ez(p[1])*(1-0.6*ez(p[5])));
+ const go=[ez(p[1]),ez(cl(p[2]*1.2)),ez(cl((p[3]-0.3)/0.7))],ph=(p[4]*2+p[5])%1;
+ dots.forEach((d,a)=>d.forEach((m,j)=>{const u=((j+0.5)/8+ph)%1;let k=cl((go[a]-u)*8+(go[a]>=1?1:0));
+  if(p[5]>0){const cut=ez(p[5]);k*=a===0?1-0.7*cut:u>0.47?1-br:1-0.75*ez(cl((p[5]-0.4)/0.6));}
+  size(m,k);m.position.copy(paths[a][0].getPoint(u));}));
+ ts.forEach(t=>size(t.m,t.i<3?1:ez(cl(p[3]*3-(t.i-3)*0.15))*(1-ez(cl((p[5]-0.35)/0.6)))));
+ walls.forEach(w=>size(w,br));
+ fl.forEach((m,i)=>{m.position.y=top+0.03;size(m,ez(cl(p[4]*2.4-i*0.02))*(1-(i%8?ez(cl((p[5]-0.3)/0.7)):0)));});
+ const w=cv.clientWidth,hh=cv.clientHeight;if(!w||!hh)return;
+ R.setSize(w,hh,false);C.aspect=w/hh;const d=Math.max(8.4,13.6/C.aspect);
+ C.position.set(0,-0.2+d*0.17,d*0.985);C.lookAt(0,-0.35,0);C.updateProjectionMatrix();R.render(S,C);
+}
+const text=['A trigger, such as a scratch or dry air, disturbs the skin cells.','Skin cells ring the bell. Danger signals reach the guard cell.','The guard cell sends TNF and IL-23 messages to T cells.','T cells multiply and send IL-17 back to the skin.','The skin grows too fast and rings the bell again, even though the trigger has gone.','Treatment blocks the messages, so the bell quiets and the skin settles.'];
+const still=()=>document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let run=0;
+function go(n){
+ bs.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.s)===n)));
+ cap.textContent=text[n-1];cv.setAttribute('aria-label','Step '+n+': '+text[n-1]);
+ const id=++run;if(still()){P=n;draw();return;}
+ let t0=null;P=n-1;const dur=n===5?5000:2800;
+ const tick=t=>{if(id!==run)return;if(t0===null)t0=t;const u=Math.min(1,(t-t0)/dur);P=n-1+u;draw();if(u<1)requestAnimationFrame(tick);};
+ requestAnimationFrame(tick);
+}
+bs.forEach(b=>b.addEventListener('click',()=>go(Number(b.dataset.s))));
+let px=null;
+cv.addEventListener('pointerdown',e=>{px=e.clientX;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(px===null)return;G.rotation.y=Math.max(-0.6,Math.min(0.6,G.rotation.y+(e.clientX-px)*0.005));px=e.clientX;draw();});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>{px=null;}));
+new ResizeObserver(draw).observe(cv);
+draw();
+})();
+</script>
+</div>
+<script>
+{const w=document.getElementById('wrap');
+if(!window.THREE){const p=document.createElement('p');p.textContent='The 3D view needs an internet connection. Connect, then open this model again.';w.prepend(p)}
+const send=()=>parent!==window&&parent.postMessage({h2h:Math.ceil(w.getBoundingClientRect().height)},'*');
+const ro=new ResizeObserver(send);ro.observe(w);send()}
+</script></body></html>

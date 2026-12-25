@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How stress reaches the skin</title>
+<style>
+:root{color-scheme:light;--bg-accent:#6b1230;--text-accent:#fbf6ec;--border-accent:#6b1230;--border:#d9c6a5;--border-strong:#b99c6d;--radius:8px;--surface-2:#fffaf0;--text-primary:#2e1118;--text-secondary:#5d3f42}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6ec;color:var(--text-primary);font:16px/1.5 Figtree,system-ui,sans-serif}
+#wrap{padding:0 16px 16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fffaf0;color:var(--text-primary);cursor:pointer}
+button:hover{border-color:#6b1230}
+:focus-visible{outline:3px solid #a83a55;outline-offset:2px}
+input[type=range]{accent-color:#6b1230;min-height:32px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><div id="wrap">
+<h2 class="sr-only">Interactive 3D model of stress and psoriasis in four steps: the brain senses stress, nerve and hormone signals travel through the body, immune cells in the skin become more active and a patch flares, and calming lowers the signals.</h2>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:1rem 0 12px" id="steps">
+<button aria-pressed="true">1. Brain feels stress</button>
+<button aria-pressed="false">2. Signals travel</button>
+<button aria-pressed="false">3. Skin flares</button>
+<button aria-pressed="false">4. Calming down</button>
+</div>
+<div id="stage" style="width:100%;height:400px"><canvas id="cv" tabindex="0" role="img" aria-label="See-through body with a glowing brain, beside an enlarged block of nearly calm skin" style="width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y"></canvas></div>
+<p id="cap" aria-live="polite" aria-atomic="true" style="font-size:15px;margin:10px 0;min-height:48px;color:var(--text-primary)">Worry, poor sleep or pressure switches on the brain's stress response.</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--text-secondary)">
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#EF9F27"></span> Stress signals</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#D4537E"></span> Brain</span>
+<span><span style="display:inline-block;width:11px;height:11px;background:#BA7517"></span> Stress hormone glands</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#7F77DD"></span> Immune cells</span>
+<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#D94F4F"></span> Psoriasis patch</span>
+<span>Right side: skin, enlarged. Drag or use arrow keys to turn</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var stage=document.getElementById('stage'),cv=document.getElementById('cv'),cap=document.getElementById('cap');
+var btns=[].slice.call(document.querySelectorAll('#steps button'));
+var still=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+var caps=["Worry, poor sleep or pressure switches on the brain's stress response.",
+'Nerves and stress hormones carry the message through the body, including to the skin.',
+'In someone prone to psoriasis, this can stir up immune cells that are already in the skin. A patch may flare days or weeks later.',
+'Slow breathing, sleep and support lower the stress signals. The skin can then settle more easily, though slowly.'];
+var alts=['See-through body with a glowing brain, beside an enlarged block of nearly calm skin','Stress signals moving from the brain through the body to the skin block','Many active immune cells and a raised red patch in the enlarged skin','Fewer stress signals and immune cells, with a flatter patch'];
+var ren;
+try{ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){stage.style.height='auto';stage.textContent='3D is not available on this device. The steps still explain the process.';}
+var keys=['S','N','I','K'],step=0,T={S:[1,1,1,.12],N:[0,1,1,.12],I:[.2,.25,1,.35],K:[.12,.14,1,.35]},c={S:1,N:0,I:.2,K:.12};
+var scene,cam,root,brain,halo,glands=[],patch,down=[],over=[],flakes=[],cells=[],C,ry=-.15,rx=.1,t=0,bx=-2,sx=1.65;
+var s=113;function rnd(){s=(s*16807)%2147483647;return s/2147483647;}
+function mat(col,op){return new THREE.MeshLambertMaterial({color:col,transparent:op!==undefined,opacity:op===undefined?1:op,depthWrite:op===undefined});}
+function add(geo,m,x,y,z){var o=new THREE.Mesh(geo,m);o.position.set(x,y,z);root.add(o);return o;}
+function build(){
+scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.78));var d=new THREE.DirectionalLight(0xffffff,.5);d.position.set(3,6,8);scene.add(d);
+root=new THREE.Group();scene.add(root);
+var b=mat(0xdca27e,.34);
+add(new THREE.SphereGeometry(.48,28,20),b,bx,1.85,0);
+add(new THREE.CylinderGeometry(.15,.17,.3,18),b,bx,1.27,0);
+var tor=add(new THREE.CylinderGeometry(.74,.56,1.9,32),b,bx,.2,0);tor.scale.z=.6;
+[-1,1].forEach(function(k){var a=add(new THREE.CylinderGeometry(.15,.11,1.7,16),b,bx+k*.94,.3,0);a.rotation.z=k*.14;
+add(new THREE.CylinderGeometry(.24,.17,1.4,18),b,bx+k*.29,-1.45,0);
+var g=add(new THREE.ConeGeometry(.13,.2,14),mat(0xba7517),bx+k*.25,-.05,.1);glands.push(g);});
+brain=new THREE.Group();brain.position.set(bx,1.95,0);root.add(brain);
+[[-.12,0,.05],[.12,0,.05],[-.12,.05,-.13],[.12,.05,-.13],[0,-.13,-.12]].forEach(function(p){var m=new THREE.Mesh(new THREE.SphereGeometry(.17,18,14),mat(0xd4537e));m.position.set(p[0],p[1],p[2]);brain.add(m);});
+halo=[];for(var i=0;i<14;i++)halo.push({o:add(new THREE.SphereGeometry(.05,8,6),mat(0xef9f27,1),0,0,0),a:i*2.4,y:1-2*(i+.5)/14,f:rnd()});
+add(new THREE.CylinderGeometry(.03,.03,2.2,10),mat(0xba7517),bx,.6,-.05);
+for(i=0;i<16;i++)down.push({o:add(new THREE.SphereGeometry(.06,10,8),mat(0xef9f27,1),0,0,0),f:i/16,k:i%2?1:-1});
+for(i=0;i<16;i++)over.push({o:add(new THREE.SphereGeometry(.06,10,8),mat(0xef9f27,1),0,0,0),f:i/16,z:(rnd()-.5)*1,y:(rnd()-.5)*.6});
+add(new THREE.BoxGeometry(3,1.6,2),mat(0xf0a8a0,.35),sx,-.75,0);
+add(new THREE.BoxGeometry(3,.4,2),mat(0xdca27e,.65),sx,.25,0);
+patch=add(new THREE.SphereGeometry(1,36,22),mat(0xd94f4f),sx,.42,0);
+for(i=0;i<20;i++){var r=Math.sqrt(rnd())*.85,q=rnd()*6.28,o=add(new THREE.BoxGeometry(.28,.04,.2),mat(0xf4f1ea),0,0,0);o.rotation.set(rnd()*.5-.25,rnd()*6,rnd()*.5-.25);flakes.push({o:o,x:Math.cos(q)*r,z:Math.sin(q)*r});}
+for(i=0;i<20;i++){var w={o:add(new THREE.SphereGeometry(.12,16,12),mat(0x7f77dd,1),0,0,0),x:(rnd()-.5)*2.5,y:-.2-rnd()*1.15,z:(rnd()-.5)*1.6,p:rnd()*6,r:((i*7)%20)/20,f:rnd()};w.g=add(new THREE.BoxGeometry(.075,.075,.075),mat(0xd94f4f,1),0,0,0);cells.push(w);}
+C={red:new THREE.Color(0xd94f4f),tan:new THREE.Color(0xdca27e)};
+}
+function draw(){
+var w=1+.06*c.S*Math.sin(t*5);brain.scale.setScalar(w);
+halo.forEach(function(q){var f=(q.f+t*.5)%1,r=Math.sqrt(1-q.y*q.y),e=.45+f*.45;q.o.visible=c.S>.05;q.o.material.opacity=c.S*(1-f);q.o.position.set(bx+Math.cos(q.a)*r*e,1.95+q.y*e,Math.sin(q.a)*r*e);});
+glands.forEach(function(o){o.scale.setScalar(1+.25*c.N*(1+.3*Math.sin(t*4)));});
+down.forEach(function(q){var f=(q.f+t*.22)%1;q.o.visible=c.N>.03;q.o.material.opacity=c.N*Math.min(1,f*7,(1-f)*7);var k=Math.max(0,(f-.6)/.4);q.o.position.set(bx+q.k*.25*k,1.7-f*1.7,.08);});
+over.forEach(function(q){var f=(q.f+t*.17)%1,k=f*f*(3-2*f);q.o.visible=c.N>.03;q.o.material.opacity=c.N*Math.min(1,f*7,(1-f)*7);q.o.position.set(bx+.25+(sx-.9-bx-.25)*k,-.05+(-.5+q.y+.05)*k+Math.sin(f*Math.PI)*.35,q.z*k+.1);});
+var h=.03+.5*c.K;patch.scale.set(1.15,h,.82);patch.material.color.copy(C.tan).lerp(C.red,Math.min(1,.15+c.K));
+flakes.forEach(function(q){var v=Math.max(0,Math.min(1,(c.K-.2)/.6));q.o.visible=v>.03;q.o.scale.setScalar(Math.max(.01,v));q.o.position.set(sx+q.x*1.15,.44+h*Math.sqrt(1-q.x*q.x-q.z*q.z),q.z*.82);});
+cells.forEach(function(q){var v=Math.max(0,Math.min(1,(c.I-q.r)*8+(c.I>.95?1:0)));q.o.visible=v>.03;q.o.material.opacity=v;q.o.scale.setScalar(Math.max(.01,.5+.5*v));q.o.position.set(sx+q.x+Math.sin(t*1.7+q.p)*.05,q.y+Math.cos(t*1.9+q.p)*.05,q.z);
+var f=(q.f+t*.35)%1;q.g.visible=v>.03;q.g.material.opacity=v*(1-f*.8);q.g.position.set(sx+q.x*(1-f*.3),q.y+(.4-q.y)*f,q.z);q.g.rotation.set(t,t*.7,0);});
+root.rotation.set(rx,ry,0);ren.render(scene,cam);
+}
+function size(){var w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);cam.aspect=w/h;cam.position.set(0,.4,Math.max(8,12.2/cam.aspect));cam.lookAt(0,.05,0);cam.updateProjectionMatrix();draw();}
+function go(n){step=n;btns.forEach(function(b,i){b.setAttribute('aria-pressed',i===n?'true':'false');b.style.background=i===n?'var(--bg-accent)':'';b.style.color=i===n?'var(--text-accent)':'';});cap.textContent=caps[n];cv.setAttribute('aria-label',alts[n]);
+if(ren&&still){keys.forEach(function(k){c[k]=T[k][n];});draw();}}
+btns.forEach(function(b,i){b.addEventListener('click',function(){go(i);});});
+if(ren){
+build();var hold=false,px=0,py=0;
+cv.addEventListener('pointerdown',function(e){hold=true;px=e.clientX;py=e.clientY;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',function(e){if(!hold)return;ry+=(e.clientX-px)*.01;rx=Math.max(-.5,Math.min(.8,rx+(e.clientY-py)*.006));px=e.clientX;py=e.clientY;if(still)draw();});
+['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(){hold=false;});});
+cv.addEventListener('keydown',function(e){var k=e.key;if(k==='ArrowLeft')ry-=.15;else if(k==='ArrowRight')ry+=.15;else if(k==='ArrowUp')rx=Math.max(-.5,rx-.1);else if(k==='ArrowDown')rx=Math.min(.8,rx+.1);else return;e.preventDefault();if(still)draw();});
+size();new ResizeObserver(size).observe(stage);
+if(!still){var last=performance.now();(function loop(now){requestAnimationFrame(loop);var dt=Math.min(.05,Math.max(0,((now||last)-last)/1000));last=now||last;t+=dt;keys.forEach(function(k){c[k]+=(T[k][step]-c[k])*(1-Math.exp(-dt*1.4));});draw();})(last);}
+}
+go(0);
+})();
+</script>
+</div>
+<script>
+{const w=document.getElementById('wrap');
+if(!window.THREE){const p=document.createElement('p');p.textContent='The 3D view needs an internet connection. Connect, then open this model again.';w.prepend(p)}
+const send=()=>parent!==window&&parent.postMessage({h2h:Math.ceil(w.getBoundingClientRect().height)},'*');
+const ro=new ResizeObserver(send);ro.observe(w);send()}
+</script></body></html>

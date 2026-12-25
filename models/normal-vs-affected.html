@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Normal and affected skin</title>
+<style>
+:root{color-scheme:light;--bg-accent:#6b1230;--text-accent:#fbf6ec;--border-accent:#6b1230;--border:#d9c6a5;--border-strong:#b99c6d;--radius:8px;--surface-2:#fffaf0;--text-primary:#2e1118;--text-secondary:#5d3f42}
+*{box-sizing:border-box}
+body{margin:0;background:#fbf6ec;color:var(--text-primary);font:16px/1.5 Figtree,system-ui,sans-serif}
+#wrap{padding:0 16px 16px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;background:#fffaf0;color:var(--text-primary);cursor:pointer}
+button:hover{border-color:#6b1230}
+:focus-visible{outline:3px solid #a83a55;outline-offset:2px}
+input[type=range]{accent-color:#6b1230;min-height:32px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style></head><body><div id="wrap">
+<h2 class="sr-only">Two 3D skin blocks side by side. Normal skin is smooth with thin vessels and few immune cells. Immune-affected skin is red, thick, cracked and flaky with wide vessels and many immune cells.</h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:16px;font-weight:500;padding:1rem 0 0"><span>Normal skin</span><span>Immune-affected skin</span></div>
+<div style="width:100%;height:340px">
+<canvas id="skin" role="img" aria-label="Left: smooth normal skin with 4 immune cells. Right: red, thick, cracked skin with 40 immune cells and wide blood vessels." style="width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y"></canvas>
+<p id="err" style="display:none;color:var(--text-secondary);font-size:14px">The 3D view could not load on this device.</p>
+</div>
+<div style="display:grid;grid-template-columns:auto minmax(0,1fr) 48px;gap:12px;align-items:center;font-size:14px;margin:12px 0">
+<label for="turn" style="color:var(--text-secondary)">Turn both</label><input type="range" id="turn" min="-80" max="80" step="1" value="-25"><span id="to">-25°</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;font-size:13px;color:var(--text-secondary)">
+<span><i class="sw" style="background:#6d5bd0"></i>Immune cells</span>
+<span><i class="sw" style="background:#c91f2e"></i>Blood vessels</span>
+<span><i class="sw" style="background:#f4f0e8"></i>Dry flakes</span>
+<span><i class="sw" style="background:#dc8f72"></i>Outer skin (epidermis)</span>
+<span><i class="sw" style="background:#efb5ad"></i>Deeper skin (dermis)</span>
+<span><i class="sw" style="background:#f0cd72"></i>Fat layer</span>
+</div>
+<style>.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:0.5px solid var(--border-strong)}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const cv=document.getElementById('skin'),tu=document.getElementById('turn');
+let R;
+try{R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});}catch(e){cv.style.display='none';document.getElementById('err').style.display='block';return;}
+R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(32,1,0.1,100);
+S.add(new THREE.HemisphereLight(0xffffff,0xc9a59a,0.75));
+const L=new THREE.DirectionalLight(0xffffff,0.55);L.position.set(-3,6,7);S.add(L);
+const mat=(c,f)=>new THREE.MeshStandardMaterial({color:c,roughness:0.7,flatShading:!!f});
+const W=3.6,Z=2.4,FZ=Z/2;
+function build(t){
+ const G=new THREE.Group();S.add(G);
+ let seed=19;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+ const cracks=[-0.75,0.7];
+ const crack=(x,z)=>{let s=0;cracks.forEach(c=>{s+=Math.exp(-Math.pow((x-c-0.09*Math.sin(4*(z-FZ)+c*3))/0.07,2));});return Math.min(1,s);};
+ const F=(x,z)=>-1.25+0.06*Math.sin(3*x+z);
+ const D=(x,z)=>0.2+(0.07+0.2*t)*Math.sin(5.5*x)*(0.75+0.25*Math.cos(2*(z-FZ)));
+ const T=(x,z)=>0.68+0.34*t+(0.012+0.025*t)*(Math.sin(x*4+z*2)+Math.sin(z*5-x*2))-0.36*t*crack(x,z);
+ const H=(x,z)=>T(x,z)+0.07;
+ function layer(bot,top,c){
+  const geo=new THREE.BoxGeometry(W,1,Z,140,1,40),p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,(p.getY(i)>0?top:bot)(x,z));}
+  geo.computeVertexNormals();G.add(new THREE.Mesh(geo,mat(c)));
+ }
+ layer(()=>-1.9,F,0xf0cd72);
+ layer(F,D,t?0xeb9d98:0xf3c6b8);
+ layer(D,T,t?0xd9705f:0xdda17f);
+ layer(T,H,t?0xdd5a52:0xe8b996);
+ const red=mat(0xc91f2e);
+ const tube=(pts,r)=>G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a=>new THREE.Vector3(a[0],a[1],FZ))),60,r,10,false),red));
+ tube([[-W/2+0.04,-0.92],[-0.8,-0.86],[0,-0.92],[0.8,-0.86],[W/2-0.04,-0.92]],0.05+0.05*t);
+ [-0.857,0.286,1.428].forEach(x=>{const h=D(x,FZ)-0.14,w=0.09+0.05*t;
+  tube([[x-w,-0.9],[x-w*1.3,-0.45],[x-w,h-0.14],[x,h],[x+w,h-0.14],[x+w*1.3,-0.45],[x+w,-0.9]],0.024+0.034*t);});
+ const cg=new THREE.SphereGeometry(0.075,16,12),cm=mat(0x6d5bd0);
+ const spots=t?[]:[[-1.35,-0.4],[-0.3,-0.6],[0.8,-0.35],[1.15,-0.65]];
+ if(t)for(let i=0;i<40;i++)spots.push([-1.62+((i%10)+0.15+rnd()*0.7)*0.324,-0.74+(Math.floor(i/10)+rnd()*0.8)*0.18]);
+ spots.forEach(s=>{const m=new THREE.Mesh(cg,cm);m.position.set(s[0],s[1],FZ+0.03);G.add(m);});
+ if(t){const sm=mat(0xf4f0e8,true);for(let i=0;i<60;i++){const r=0.07+rnd()*0.1,m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.1,0.028,5+Math.floor(rnd()*3)),sm);
+  const x=(rnd()-0.5)*3.2,z=(rnd()-0.5)*2.1;m.rotation.set((rnd()-0.5)*0.6,rnd()*6,(rnd()-0.5)*0.6);m.position.set(x,H(x,z)+0.03,z);G.add(m);}}
+ return G;
+}
+const A=build(0),B=build(1);
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+ R.setSize(w,h,false);const hw=w/2;C.aspect=hw/h;
+ const d=Math.max(7.4,8.2/C.aspect);
+ C.position.set(0,d*0.36,d*0.94);C.lookAt(0,-0.4,0);C.updateProjectionMatrix();
+ A.rotation.y=B.rotation.y=tu.value*Math.PI/180;
+ R.setScissorTest(true);
+ [[A,B,0],[B,A,hw]].forEach(v=>{v[0].visible=true;v[1].visible=false;R.setViewport(v[2],0,hw,h);R.setScissor(v[2],0,hw,h);R.render(S,C);});
+}
+function turn(){document.getElementById('to').textContent=tu.value+'°';draw();}
+tu.addEventListener('input',turn);
+let px=null;
+cv.addEventListener('pointerdown',e=>{px=e.clientX;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';});
+cv.addEventListener('pointermove',e=>{if(px===null)return;tu.value=Math.max(-80,Math.min(80,Number(tu.value)+Math.round((e.clientX-px)*0.5)));px=e.clientX;turn();});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,()=>{px=null;cv.style.cursor='grab';}));
+new ResizeObserver(draw).observe(cv);
+draw();
+})();
+</script>
+</div>
+<script>
+{const w=document.getElementById('wrap');
+if(!window.THREE){const p=document.createElement('p');p.textContent='The 3D view needs an internet connection. Connect, then open this model again.';w.prepend(p)}
+const send=()=>parent!==window&&parent.postMessage({h2h:Math.ceil(w.getBoundingClientRect().height)},'*');
+const ro=new ResizeObserver(send);ro.observe(w);send()}
+</script></body></html>
